@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo-app
+  namespace: argocd
+  annotations:
+    # CVE-2026-42880: This annotation disables removeWebhookMutation(),
+    # causing the ServerSideDiff endpoint to return raw (unmasked) Secret
+    # values straight from the Kubernetes API server's SSA dry-run response.
+    argocd.argoproj.io/compare-options: IncludeMutationWebhook=true
+spec:
+  project: default
+  source:
+    # git daemon served from the host — see steps/03-serve-git-repo.sh / .ps1
+    repoURL: git://host.minikube.internal:9418/git-repo
+    targetRevision: HEAD
+    path: .
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: demo-app
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # ServerSideApply is required so that argocd-controller becomes a field
+      # manager — the second field manager added in step 05 is what forces
+      # Secret data to survive the dry-run and leak in the diff response.
+      - ServerSideApply=true
